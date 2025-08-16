@@ -1,4 +1,4 @@
-import { App } from "obsidian";
+import { App, TFile } from "obsidian";
 import { QuizSettings } from "../../settings/config";
 import { Question } from "../../utils/types";
 import QuizModal from "./QuizModal";
@@ -11,9 +11,10 @@ interface QuizModalWrapperProps {
 	quizSaver: QuizSaver;
 	reviewing: boolean;
 	handleClose: () => void;
+	originalNote: TFile | null;
 }
 
-const QuizModalWrapper = ({ app, settings, quiz, quizSaver, reviewing, handleClose }: QuizModalWrapperProps) => {
+const QuizModalWrapper = ({ app, settings, quiz, quizSaver, reviewing, handleClose, originalNote }: QuizModalWrapperProps) => {
 	return <QuizModal
 		app={app}
 		settings={settings}
@@ -21,6 +22,7 @@ const QuizModalWrapper = ({ app, settings, quiz, quizSaver, reviewing, handleClo
 		quizSaver={quizSaver}
 		reviewing={reviewing}
 		handleClose={handleClose}
+		originalNote={originalNote}
 	/>;
 };
 

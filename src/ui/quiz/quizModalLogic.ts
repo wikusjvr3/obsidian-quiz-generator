@@ -11,19 +11,21 @@ export default class QuizModalLogic {
 	private readonly settings: QuizSettings;
 	private readonly quiz: Question[];
 	private readonly quizSources: TFile[];
+	private readonly originalNote: TFile | null;
 	private readonly quizSaver: QuizSaver;
 	private container: HTMLDivElement | undefined;
 	private root: Root | undefined;
 	private readonly handleEscapePressed: (event: KeyboardEvent) => void;
 
-	constructor(app: App, settings: QuizSettings, quiz: Question[], quizSources: TFile[]) {
+	constructor(app: App, settings: QuizSettings, quiz: Question[], quizSources: TFile[], originalNote: TFile | null = null) {
 		this.app = app;
 		this.settings = settings;
 		this.quiz = quiz;
 		this.quizSources = quizSources;
+		this.originalNote = originalNote;
 		this.quizSaver = new QuizSaver(this.app, this.settings, this.quizSources);
 		this.handleEscapePressed = (event: KeyboardEvent): void => {
-			if (event.key === "Escape" && !(event.target instanceof HTMLInputElement)) {
+			if (event.key === "Escape" && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) {
 				this.removeQuiz();
 			}
 		};
@@ -45,6 +47,7 @@ export default class QuizModalLogic {
 			quizSaver: this.quizSaver,
 			reviewing: this.quizSources.length === 0,
 			handleClose: () => this.removeQuiz(),
+			originalNote: this.originalNote,
 		}));
 		document.body.addEventListener("keydown", this.handleEscapePressed);
 	}

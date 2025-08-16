@@ -116,27 +116,31 @@ export default class SelectorModal extends Modal {
 				const quiz: Quiz = JSON.parse(generatedQuestions.replace(/\\+/g, "\\\\"));
 				const questions: Question[] = [];
 				quiz.questions.forEach(question => {
+					// Normalize blanks in any question text: wrap plain sequences of 3+ underscores with backticks if not already
+					const normalizeQuestionText = (text: string): string => text.replace(/(?<!`)_{3,}(?!`)/g, m => `\`${m}\``);
+
 					if (isTrueFalse(question)) {
-						questions.push(question);
+						questions.push({ ...question, question: normalizeQuestionText(question.question) });
 					} else if (isMultipleChoice(question)) {
-						questions.push(question);
+						questions.push({ ...question, question: normalizeQuestionText(question.question) });
 					} else if (isSelectAllThatApply(question)) {
-						questions.push(question);
+						questions.push({ ...question, question: normalizeQuestionText(question.question) });
 					} else if (isFillInTheBlank(question)) {
 						const normalizeBlanks = (str: string): string => {
-							return this.settings.provider !== Provider.COHERE ? str : str.replace(/_{2,}|\$_{2,}\$/g, "`____`");
+							const coerced = this.settings.provider !== Provider.COHERE ? str : str.replace(/_{2,}|\$_{2,}\$/g, "`____`");
+							return normalizeQuestionText(coerced);
 						};
-						questions.push({ question: normalizeBlanks(question.question), answer: question.answer });
+						questions.push({ question: normalizeBlanks(question.question), answer: question.answer, rationale: question.rationale });
 					} else if (isMatching(question)) {
-						questions.push(question);
+						questions.push({ ...question, question: normalizeQuestionText(question.question) });
 					} else if (isShortOrLongAnswer(question)) {
-						questions.push(question);
+						questions.push({ ...question, question: normalizeQuestionText(question.question) });
 					} else {
 						new Notice("A question was generated incorrectly");
 					}
 				});
 
-				this.quiz = new QuizModalLogic(this.app, this.settings, questions, [...this.selectedNoteFiles.values()].flat());
+				this.quiz = new QuizModalLogic(this.app, this.settings, questions, [...this.selectedNoteFiles.values()].flat(), null);
 				await this.quiz.renderQuiz();
 				this.toggleButtons([SelectorModalButton.QUIZ], false);
 			} catch (error) {

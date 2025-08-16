@@ -6,21 +6,21 @@ import AnswerInput from "../components/AnswerInput";
 interface FillInTheBlankQuestionProps {
 	app: App;
 	question: FillInTheBlank;
+	userAnswer: string;
+	onAnswerChange: (answer: string) => void;
 }
 
-const FillInTheBlankQuestion = ({ app, question }: FillInTheBlankQuestionProps) => {
-	const [filledBlanks, setFilledBlanks] = useState<string[]>(Array(question.answer.length).fill(""));
+const FillInTheBlankQuestion = ({ app, question, userAnswer, onAnswerChange }: FillInTheBlankQuestionProps) => {
 	const questionRef = useRef<HTMLDivElement>(null);
+	const [currentInput, setCurrentInput] = useState("");
 
 	useEffect(() => {
 		const generateQuestion = () => {
 			let blankIndex = 0;
-			return question.question.replace(/`_+`/g, match => {
-				if (blankIndex < filledBlanks.length && filledBlanks[blankIndex] === question.answer[blankIndex]) {
-					return filledBlanks[blankIndex++];
-				}
+			return question.question.replace(/`_+`/g, () => {
+				const blank = userAnswer.split(",")[blankIndex] || "";
 				blankIndex++;
-				return match;
+				return `\`${blank}\``;
 			});
 		};
 
@@ -34,34 +34,27 @@ const FillInTheBlankQuestion = ({ app, question }: FillInTheBlankQuestionProps) 
 				}
 			});
 		}
-	}, [app, question, filledBlanks]);
+	}, [app, question, userAnswer]);
 
 	const handleSubmit = (input: string) => {
-		const normalizedInput = input.toLowerCase().trim();
-		const blankIndex = question.answer.findIndex(
-			(blank, index) => blank.toLowerCase() === normalizedInput && !filledBlanks[index]
-		);
-
-		if (blankIndex !== -1) {
-			setFilledBlanks(prevFilledBlanks => {
-				const newFilledBlanks = [...prevFilledBlanks];
-				newFilledBlanks[blankIndex] = question.answer[blankIndex];
-				return newFilledBlanks;
-			});
-		} else if (normalizedInput === "skip") {
-			setFilledBlanks(question.answer);
-		} else {
-			new Notice("Incorrect");
-		}
+		const newAnswers = userAnswer === "" ? [] : userAnswer.split(",");
+		newAnswers.push(input);
+		onAnswerChange(newAnswers.join(","));
+		setCurrentInput(""); // Clear local state after submission
 	};
 
 	return (
 		<div className="question-container-qg">
 			<div className="question-qg" ref={questionRef} />
 			<div className="input-container-qg">
-				<AnswerInput onSubmit={handleSubmit} disabled={filledBlanks.every(blank => blank.length > 0)} />
+				<AnswerInput 
+					onSubmit={handleSubmit} 
+					value={currentInput}
+					onInputChange={setCurrentInput}
+					disabled={userAnswer.split(",").length >= question.answer.length}
+				/>
 				<div className="instruction-footnote-qg">
-					Press enter to submit your answer to a blank. Enter "skip" to reveal all answers.
+					Press Enter to submit your answer to a blank.
 				</div>
 			</div>
 		</div>

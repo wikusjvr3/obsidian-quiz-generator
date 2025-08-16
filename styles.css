@@ -310,7 +310,30 @@ FillInTheBlankQuestion, MatchingQuestion, ShortOrLongAnswerQuestion */
 .text-area-input-qg {
 	padding: 0.75em;
 	line-height: 1.5;
-	resize: none;
+	resize: vertical;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-family: inherit;
+	font-size: inherit;
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 40px;
+	cursor: text;
+	pointer-events: auto;
+	-webkit-user-select: text;
+	user-select: text;
+	position: relative;
+	z-index: 10;
+}
+
+/* AnswerInput disabled state */
+.text-area-disabled-qg {
+	pointer-events: none;
+	-webkit-user-select: none;
+	user-select: none;
+	opacity: 0.6;
 }
 
 /* settings */
@@ -324,4 +347,9 @@ FillInTheBlankQuestion, MatchingQuestion, ShortOrLongAnswerQuestion */
 .first-item-qg {
 	padding-top: 0.75em !important;
 	border-top: 1px solid var(--background-modifier-border) !important;
+}
+
+/* Container should not collapse while answering */
+.input-container-qg.limit-height-qg {
+	height: auto;
 }

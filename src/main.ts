@@ -1,4 +1,4 @@
-import { Menu, MenuItem, Plugin, TAbstractFile, TFile } from "obsidian";
+import { Menu, MenuItem, Plugin, TAbstractFile, TFile, Notice } from "obsidian";
 import { DEFAULT_SETTINGS, QuizSettings } from "./settings/config";
 import SelectorModal from "./ui/selector/selectorModal";
 import QuizSettingsTab from "./settings/settings";
@@ -8,6 +8,7 @@ export default class QuizGenerator extends Plugin {
 	public settings: QuizSettings = DEFAULT_SETTINGS;
 
 	async onload(): Promise<void> {
+		new Notice("Quiz Generator Updated!");
 		this.addCommand({
 			id: "open-generator",
 			name: "Open generator",

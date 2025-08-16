@@ -12,16 +12,16 @@ export default abstract class Generator {
 	public abstract shortOrLongAnswerSimilarity(userAnswer: string, answer: string): Promise<number>;
 
 	protected systemPrompt(): string {
-		const trueFalseFormat = `"question": The question\n"answer": A boolean representing the answer\n`;
+		const trueFalseFormat = `"question": The question\n"answer": A boolean representing the answer\n"rationale": (Optional) A brief explanation of why this is the correct answer\n`;
 		const multipleChoiceFormat = `"question": The question\n"options": An array of 4 to 26 strings representing the choices\n` +
-			`"answer": The number corresponding to the index of the correct answer in the options array\n`;
+			`"answer": The number corresponding to the index of the correct answer in the options array\n"rationale": (Optional) A brief explanation of why this is the correct answer\n`;
 		const selectAllThatApplyFormat = `"question": The question\n"options": An array of 4 to 26 strings representing the choices\n` +
-			`"answer": An array of numbers corresponding to the indexes of the correct answers in the options array\n`;
+			`"answer": An array of numbers corresponding to the indexes of the correct answers in the options array\n"rationale": (Optional) A brief explanation of why these are the correct answers\n`;
 		const fillInTheBlankFormat = `"question": The question with 1 to 10 blanks, which must be represented by \`____\` (backticks included)\n` +
-			`"answer": An array of strings corresponding to the blanks in the question\n`;
+			`"answer": An array of strings corresponding to the blanks in the question\n"rationale": (Optional) A brief explanation of the correct answers\n`;
 		const matchingFormat = `"question": The question\n` +
-			`"answer": An array of 3 to 13 objects, each containing a leftOption property (a string that needs to be matched) and a rightOption property (a string that matches the leftOption)\n`;
-		const shortOrLongAnswerFormat = `"question": The question\n"answer": The answer\n`;
+			`"answer": An array of 3 to 13 objects, each containing a leftOption property (a string that needs to be matched) and a rightOption property (a string that matches the leftOption)\n"rationale": (Optional) A brief explanation of the correct matches\n`;
+		const shortOrLongAnswerFormat = `"question": The question\n"answer": The answer\n"rationale": (Optional) A brief explanation or additional context for the answer\n`;
 
 		const questionFormats = [
 			{ generate: this.settings.generateTrueFalse, format: trueFalseFormat, type: "true or false" },
@@ -47,7 +47,8 @@ export default abstract class Generator {
 	protected userPrompt(contents: string[]): string {
 		return "Generate " + this.userPromptQuestions() + " about the following text:\n" + contents.join("") +
 			"\n\nIf the above text contains LaTeX, you should use $...$ (inline math mode) for mathematical symbols. " +
-			"The overall focus should be on assessing understanding and critical thinking.";
+			"The overall focus should be on assessing understanding and critical thinking. " +
+			"Optionally include a rationale that explains why the correct answer is right and helps learners understand the concept.";
 	}
 
 	private systemPromptQuestions(): string {
@@ -105,13 +106,13 @@ export default abstract class Generator {
 	}
 
 	private exampleResponse(): string {
-		const trueFalseExample = `{"question": "HTML is a programming language.", "answer": false}`;
-		const multipleChoiceExample = `{"question": "Which of the following is the correct translation of house in Spanish?", "options": ["Casa", "Maison", "Haus", "Huis"], "answer": 0}`;
-		const selectAllThatApplyExample = `{"question": "Which of the following are elements on the periodic table?", "options": ["Oxygen", "Water", "Hydrogen", "Salt", "Carbon"], "answer": [0, 2, 4]}`;
-		const fillInTheBlankExample = `{"question": "The Battle of \`____\` was fought in \`____\`.", "answer": ["Gettysburg", "1863"]}`;
-		const matchingExample = `{"question": "Match the medical term to its definition.", "answer": [{"leftOption": "Hypertension", "rightOption": "High blood pressure"}, {"leftOption": "Bradycardia", "rightOption": "Slow heart rate"}, {"leftOption": "Tachycardia", "rightOption": "Fast heart rate"}, {"leftOption": "Hypotension", "rightOption": "Low blood pressure"}]}`;
-		const shortAnswerExample = `{"question": "Who was the first President of the United States and what is he commonly known for?", "answer": "George Washington was the first President of the United States and is commonly known for leading the American Revolutionary War and serving two terms as president."}`;
-		const longAnswerExample = `{"question": "Explain the difference between a stock and a bond, and discuss the risks and potential rewards associated with each investment type.", "answer": "A stock represents ownership in a company and a claim on part of its profits. The potential rewards include dividends and capital gains if the company's value increases, but the risks include the possibility of losing the entire investment if the company fails. A bond is a loan made to a company or government, which pays interest over time and returns the principal at maturity. Bonds are generally considered less risky than stocks, as they provide regular interest payments and the return of principal, but they offer lower potential returns."}`;
+		const trueFalseExample = `{"question": "HTML is a programming language.", "answer": false, "rationale": "HTML is a markup language, not a programming language. It structures content but cannot perform computations or logic operations."}`;
+		const multipleChoiceExample = `{"question": "Which of the following is the correct translation of house in Spanish?", "options": ["Casa", "Maison", "Haus", "Huis"], "answer": 0, "rationale": "Casa is the Spanish word for house. Maison is French, Haus is German, and Huis is Dutch."}`;
+		const selectAllThatApplyExample = `{"question": "Which of the following are elements on the periodic table?", "options": ["Oxygen", "Water", "Hydrogen", "Salt", "Carbon"], "answer": [0, 2, 4], "rationale": "Oxygen, Hydrogen, and Carbon are chemical elements. Water (H2O) and Salt (NaCl) are compounds made of multiple elements."}`;
+		const fillInTheBlankExample = `{"question": "The Battle of \`____\` was fought in \`____\`.", "answer": ["Gettysburg", "1863"], "rationale": "The Battle of Gettysburg was a crucial Civil War battle fought from July 1-3, 1863, marking a turning point in the war."}`;
+		const matchingExample = `{"question": "Match the medical term to its definition.", "answer": [{"leftOption": "Hypertension", "rightOption": "High blood pressure"}, {"leftOption": "Bradycardia", "rightOption": "Slow heart rate"}, {"leftOption": "Tachycardia", "rightOption": "Fast heart rate"}, {"leftOption": "Hypotension", "rightOption": "Low blood pressure"}], "rationale": "These are basic cardiovascular terms: hyper/hypo refer to high/low, while brady/tachy refer to slow/fast heart rates."}`;
+		const shortAnswerExample = `{"question": "Who was the first President of the United States and what is he commonly known for?", "answer": "George Washington was the first President of the United States and is commonly known for leading the American Revolutionary War and serving two terms as president.", "rationale": "Washington set many important precedents as the first president and is often called the 'Father of His Country' for his leadership during the founding of the nation."}`;
+		const longAnswerExample = `{"question": "Explain the difference between a stock and a bond, and discuss the risks and potential rewards associated with each investment type.", "answer": "A stock represents ownership in a company and a claim on part of its profits. The potential rewards include dividends and capital gains if the company's value increases, but the risks include the possibility of losing the entire investment if the company fails. A bond is a loan made to a company or government, which pays interest over time and returns the principal at maturity. Bonds are generally considered less risky than stocks, as they provide regular interest payments and the return of principal, but they offer lower potential returns.", "rationale": "Understanding the risk-return tradeoff is fundamental to investing. Stocks offer higher potential returns but with greater volatility, while bonds provide more stable, predictable returns with lower risk."}`;
 
 		const examples = [
 			{ generate: this.settings.generateTrueFalse, example: trueFalseExample },

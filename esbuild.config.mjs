@@ -11,6 +11,8 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = (process.argv[2] === "production");
 
+console.log(`Running in ${prod ? 'production' : 'development'} mode`);
+
 const context = await esbuild.context({
 	banner: {
 		js: banner,
@@ -33,7 +35,7 @@ const context = await esbuild.context({
 		"@lezer/lr",
 		...builtins],
 	format: "cjs",
-	target: "es2023",
+	target: "es2022",
 	minify: prod,
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
@@ -41,9 +43,14 @@ const context = await esbuild.context({
 	outfile: "main.js",
 });
 
+console.log("esbuild context created");
+
 if (prod) {
+	console.log("Building for production...");
 	await context.rebuild();
+	console.log("Build finished.");
 	process.exit(0);
 } else {
+	console.log("Watching for changes...");
 	await context.watch();
 }

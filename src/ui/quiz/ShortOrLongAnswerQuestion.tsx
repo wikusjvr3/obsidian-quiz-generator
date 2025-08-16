@@ -9,10 +9,13 @@ interface ShortOrLongAnswerQuestionProps {
 	app: App;
 	question: ShortOrLongAnswer;
 	settings: QuizSettings;
+	userAnswer: string;
+	onAnswerChange: (answer: string) => void;
 }
 
-const ShortOrLongAnswerQuestion = ({ app, question, settings }: ShortOrLongAnswerQuestionProps) => {
+const ShortOrLongAnswerQuestion = ({ app, question, settings, userAnswer, onAnswerChange }: ShortOrLongAnswerQuestionProps) => {
 	const [status, setStatus] = useState<"answering" | "evaluating" | "submitted">("answering");
+	const [currentInput, setCurrentInput] = useState(userAnswer);
 	const component = useMemo<Component>(() => new Component(), []);
 	const questionRef = useRef<HTMLDivElement>(null);
 	const answerRef = useRef<HTMLButtonElement>(null);
@@ -20,6 +23,7 @@ const ShortOrLongAnswerQuestion = ({ app, question, settings }: ShortOrLongAnswe
 	useEffect(() => {
 		question.question.split("\\n").forEach(questionFragment => {
 			if (questionRef.current) {
+				questionRef.current.innerHTML = "";
 				MarkdownRenderer.render(app, questionFragment, questionRef.current, "", component);
 			}
 		});
@@ -27,11 +31,14 @@ const ShortOrLongAnswerQuestion = ({ app, question, settings }: ShortOrLongAnswe
 
 	useEffect(() => {
 		if (answerRef.current && status === "submitted") {
+			answerRef.current.innerHTML = "";
 			MarkdownRenderer.render(app, question.answer, answerRef.current, "", component);
 		}
 	}, [app, question, component, status]);
 
 	const handleSubmit = async (input: string) => {
+		onAnswerChange(input);
+		setCurrentInput(input); // Update local state to match submitted value
 		if (input.toLowerCase().trim() === "skip") {
 			setStatus("submitted");
 			return;
@@ -58,11 +65,18 @@ const ShortOrLongAnswerQuestion = ({ app, question, settings }: ShortOrLongAnswe
 	return (
 		<div className="question-container-qg">
 			<div className="question-qg" ref={questionRef} />
-			{status === "submitted" && <button className="answer-qg" ref={answerRef} />}
-			<div className={status === "submitted" ? "input-container-qg" : "input-container-qg limit-height-qg"}>
-				<AnswerInput onSubmit={handleSubmit} clearInputOnSubmit={false} disabled={status !== "answering"} />
+			{status === "submitted" && <button className="answer-qg" ref={answerRef} title="Correct Answer" />}
+			<div className={status === "submitted" ? "input-container-qg limit-height-qg" : "input-container-qg"}>
+				<AnswerInput
+					onSubmit={handleSubmit}
+					value={currentInput}
+					onInputChange={setCurrentInput}
+					clearInputOnSubmit={false}
+					disabled={status !== "answering"}
+					allowMultiline={true}
+				/>
 				<div className="instruction-footnote-qg">
-					Press enter to submit your answer. Enter "skip" to reveal the answer.
+					Press Ctrl+Enter to submit your answer. Enter "skip" to reveal the answer.
 				</div>
 			</div>
 		</div>

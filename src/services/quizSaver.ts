@@ -100,31 +100,55 @@ export default class QuizSaver {
 	private createCalloutQuestion(question: Question): string {
 		if (isTrueFalse(question)) {
 			const answer = question.answer.toString().charAt(0).toUpperCase() + question.answer.toString().slice(1);
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`>> [!success]- Answer\n` +
-				`>> ${answer}\n\n`;
+				`>> ${answer}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else if (isMultipleChoice(question)) {
 			const options = this.getCalloutOptions(question.options);
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`${options.join("\n")}\n` +
 				`>> [!success]- Answer\n` +
-				`${options[question.answer].replace(">", ">>")}\n\n`;
+				`${options[question.answer].replace(">", ">>")}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else if (isSelectAllThatApply(question)) {
 			const options = this.getCalloutOptions(question.options);
 			const answers = options.filter((_, index) => question.answer.includes(index));
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`${options.join("\n")}\n` +
 				`>> [!success]- Answer\n` +
-				`${answers.map(answer => answer.replace(">", ">>")).join("\n")}\n\n`;
+				`${answers.map(answer => answer.replace(">", ">>")).join("\n")}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else if (isFillInTheBlank(question)) {
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`>> [!success]- Answer\n` +
-				`>> ${question.answer.join(", ")}\n\n`;
+				`>> ${question.answer.join(", ")}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else if (isMatching(question)) {
 			const leftOptions = shuffleArray(question.answer.map(pair => pair.leftOption));
 			const rightOptions = shuffleArray(question.answer.map(pair => pair.rightOption));
 			const answers = this.getCalloutMatchingAnswers(leftOptions, rightOptions, question.answer);
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`>> [!example] Group A\n` +
 				`${this.getCalloutOptions(leftOptions).map(option => option.replace(">", ">>")).join("\n")}\n` +
 				`>\n` +
@@ -132,11 +156,23 @@ export default class QuizSaver {
 				`${this.getCalloutOptions(rightOptions, 13).map(option => option.replace(">", ">>")).join("\n")}\n` +
 				`>\n` +
 				`>> [!success]- Answer\n` +
-				`${answers.join("\n")}\n\n`;
+				`${answers.join("\n")}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else if (isShortOrLongAnswer(question)) {
-			return `> [!question] ${question.question}\n` +
+			let result = `> [!question] ${question.question}\n` +
 				`>> [!success]- Answer\n` +
-				`>> ${question.answer}\n\n`;
+				`>> ${question.answer}\n`;
+			
+			if (question.rationale) {
+				result += `>> \n>> **Rationale:** ${question.rationale}\n`;
+			}
+			
+			return result + `\n`;
 		} else {
 			return "> [!failure] Error saving question\n\n";
 		}
@@ -145,38 +181,72 @@ export default class QuizSaver {
 	private createSpacedRepetitionQuestion(question: Question): string {
 		if (isTrueFalse(question)) {
 			const answer = question.answer.toString().charAt(0).toUpperCase() + question.answer.toString().slice(1);
-			return `**True or False:** ${question.question} ${this.settings.inlineSeparator} ${answer}\n\n`;
+			let result = `**True or False:** ${question.question} ${this.settings.inlineSeparator} ${answer}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
+			}
+			
+			return result + `\n\n`;
 		} else if (isMultipleChoice(question)) {
 			const options = this.getSpacedRepetitionOptions(question.options);
-			return `**Multiple Choice:** ${question.question}\n` +
+			let result = `**Multiple Choice:** ${question.question}\n` +
 				`${options.join("\n")}\n` +
 				`${this.settings.multilineSeparator}\n` +
-				`${options[question.answer]}\n\n`;
+				`${options[question.answer]}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
+			}
+			
+			return result + `\n\n`;
 		} else if (isSelectAllThatApply(question)) {
 			const options = this.getSpacedRepetitionOptions(question.options);
 			const answers = options.filter((_, index) => question.answer.includes(index));
-			return `**Select All That Apply:** ${question.question}\n` +
+			let result = `**Select All That Apply:** ${question.question}\n` +
 				`${options.join("\n")}\n` +
 				`${this.settings.multilineSeparator}\n` +
-				`${answers.join("\n")}\n\n`;
+				`${answers.join("\n")}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
+			}
+			
+			return result + `\n\n`;
 		} else if (isFillInTheBlank(question)) {
-			return `**Fill in the Blank:** ${question.question} ${this.settings.inlineSeparator} ${question.answer.join(", ")}\n\n`;
+			let result = `**Fill in the Blank:** ${question.question} ${this.settings.inlineSeparator} ${question.answer.join(", ")}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
+			}
+			
+			return result + `\n\n`;
 		} else if (isMatching(question)) {
 			const leftOptions = shuffleArray(question.answer.map(pair => pair.leftOption));
 			const rightOptions = shuffleArray(question.answer.map(pair => pair.rightOption));
 			const answers = this.getSpacedRepetitionMatchingAnswers(leftOptions, rightOptions, question.answer);
-			return `**Matching:** ${question.question}\n` +
+			let result = `**Matching:** ${question.question}\n` +
 				`Group A\n` +
 				`${this.getSpacedRepetitionOptions(leftOptions).join("\n")}\n` +
 				`Group B\n` +
 				`${this.getSpacedRepetitionOptions(rightOptions, 13).join("\n")}\n` +
 				`${this.settings.multilineSeparator}\n` +
-				`${answers.join("\n")}\n\n`;
-		} else if (isShortOrLongAnswer(question)) {
-			if (question.answer.length < 250) {
-				return `**Short Answer:** ${question.question} ${this.settings.inlineSeparator} ${question.answer}\n\n`;
+				`${answers.join("\n")}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
 			}
-			return `**Long Answer:** ${question.question} ${this.settings.inlineSeparator} ${question.answer}\n\n`;
+			
+			return result + `\n\n`;
+		} else if (isShortOrLongAnswer(question)) {
+			const type = question.answer.length < 250 ? "Short Answer" : "Long Answer";
+			let result = `**${type}:** ${question.question} ${this.settings.inlineSeparator} ${question.answer}`;
+			
+			if (question.rationale) {
+				result += ` ::: ${question.rationale}`;
+			}
+			
+			return result + `\n\n`;
 		} else {
 			return "Error saving question\n\n";
 		}

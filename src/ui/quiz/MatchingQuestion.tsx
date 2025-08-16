@@ -6,13 +6,22 @@ import { shuffleArray } from "../../utils/helpers";
 interface MatchingQuestionProps {
 	app: App;
 	question: Matching;
+	userAnswer: string;
+	onAnswerChange: (answer: string) => void;
 }
 
-const MatchingQuestion = ({ app, question }: MatchingQuestionProps) => {
+const MatchingQuestion = ({ app, question, userAnswer, onAnswerChange }: MatchingQuestionProps) => {
 	const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
 	const [selectedRight, setSelectedRight] = useState<number | null>(null);
-	const [selectedPairs, setSelectedPairs] = useState<{ leftIndex: number, rightIndex: number }[]>([]);
 	const [status, setStatus] = useState<"answering" | "submitted" | "reviewing">("answering");
+
+	const selectedPairs = useMemo(() => {
+		if (userAnswer === "") return [];
+		return userAnswer.split(";").map(pair => {
+			const [leftIndex, rightIndex] = pair.split(",").map(Number);
+			return { leftIndex, rightIndex };
+		});
+	}, [userAnswer]);
 
 	const leftOptions = useMemo<{ value: string, index: number }[]>(() =>
 			shuffleArray(question.answer.map((pair, index) => ({ value: pair.leftOption, index }))),
@@ -42,6 +51,7 @@ const MatchingQuestion = ({ app, question }: MatchingQuestionProps) => {
 
 		question.question.split("\\n").forEach(questionFragment => {
 			if (questionRef.current) {
+				questionRef.current.innerHTML = "";
 				MarkdownRenderer.render(app, questionFragment, questionRef.current, "", component);
 			}
 		});
@@ -51,26 +61,34 @@ const MatchingQuestion = ({ app, question }: MatchingQuestionProps) => {
 			const leftButton = buttonRefs.current[index * 2];
 			const rightButton = buttonRefs.current[index * 2 + 1];
 			if (leftButton) {
+				leftButton.innerHTML = "";
 				MarkdownRenderer.render(app, leftOptions[index].value, leftButton, "", component);
 			}
 			if (rightButton) {
+				rightButton.innerHTML = "";
 				MarkdownRenderer.render(app, rightOptions[index].value, rightButton, "", component);
 			}
 		});
 	}, [app, question, leftOptions, rightOptions]);
+
+	const updateAnswer = (newPairs: { leftIndex: number, rightIndex: number }[]) => {
+		onAnswerChange(newPairs.map(p => `${p.leftIndex},${p.rightIndex}`).join(";"));
+	}
 
 	const handleLeftClick = (leftIndex: number) => {
 		if (selectedLeft === leftIndex) {
 			setSelectedLeft(null);
 		} else if (selectedRight !== null) {
 			const pairToReplace = selectedPairs.find(pair => pair.leftIndex === leftIndex);
+			let newPairs;
 			if (pairToReplace) {
-				setSelectedPairs(selectedPairs.map(pair =>
+				newPairs = selectedPairs.map(pair =>
 					pair.rightIndex === pairToReplace.rightIndex ? { leftIndex: leftIndex, rightIndex: selectedRight } : pair
-				));
+				);
 			} else {
-				setSelectedPairs([...selectedPairs, { leftIndex: leftIndex, rightIndex: selectedRight }]);
+				newPairs = [...selectedPairs, { leftIndex: leftIndex, rightIndex: selectedRight }];
 			}
+			updateAnswer(newPairs);
 			setSelectedLeft(null);
 			setSelectedRight(null);
 		} else if (!selectedPairs.some(pair => pair.leftIndex === leftIndex)) {
@@ -83,13 +101,15 @@ const MatchingQuestion = ({ app, question }: MatchingQuestionProps) => {
 			setSelectedRight(null);
 		} else if (selectedLeft !== null) {
 			const pairToReplace = selectedPairs.find(pair => pair.rightIndex === rightIndex);
+			let newPairs;
 			if (pairToReplace) {
-				setSelectedPairs(selectedPairs.map(pair =>
+				newPairs = selectedPairs.map(pair =>
 					pair.leftIndex === pairToReplace.leftIndex ? { leftIndex: selectedLeft, rightIndex: rightIndex } : pair
-				));
+				);
 			} else {
-				setSelectedPairs([...selectedPairs, { leftIndex: selectedLeft, rightIndex: rightIndex }]);
+				newPairs = [...selectedPairs, { leftIndex: selectedLeft, rightIndex: rightIndex }];
 			}
+			updateAnswer(newPairs);
 			setSelectedLeft(null);
 			setSelectedRight(null);
 		} else if (!selectedPairs.some(pair => pair.rightIndex === rightIndex)) {
@@ -98,11 +118,11 @@ const MatchingQuestion = ({ app, question }: MatchingQuestionProps) => {
 	};
 
 	const handleLeftDoubleClick = (leftIndex: number) => {
-		setSelectedPairs(selectedPairs.filter(pair => pair.leftIndex !== leftIndex));
+		updateAnswer(selectedPairs.filter(pair => pair.leftIndex !== leftIndex));
 	};
 
 	const handleRightDoubleClick = (rightIndex: number) => {
-		setSelectedPairs(selectedPairs.filter(pair => pair.rightIndex !== rightIndex));
+		updateAnswer(selectedPairs.filter(pair => pair.rightIndex !== rightIndex));
 	};
 
 	const getLeftButtonClass = (leftIndex: number): string => {

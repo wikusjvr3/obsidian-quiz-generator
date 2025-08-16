@@ -32,7 +32,7 @@ export default class QuizReviewer {
 		this.spacedRepetitionParser(fileContents);
 
 		if (this.quiz.length > 0) {
-			await new QuizModalLogic(this.app, this.settings, this.quiz, []).renderQuiz();
+			await new QuizModalLogic(this.app, this.settings, this.quiz, [], file).renderQuiz();
 		} else {
 			new Notice("No questions in this note");
 		}
@@ -94,7 +94,8 @@ export default class QuizReviewer {
 			choices.source +
 			multilineSeparator.source +
 			"\\s*" +
-			choicesAnswer.source,
+			choicesAnswer.source +
+			"(?:\\s*\\n\\s*:::\\s*(.+?))?", // Capture optional rationale starting with ::: on new line
 			"gi"
 		);
 		this.matchMultipleChoiceSelectAllThatApply(fileContents, multipleChoiceRegex);
@@ -117,7 +118,7 @@ export default class QuizReviewer {
 		);
 		this.matchMatching(fileContents, matchingRegex);
 
-		const trueFalseFillInTheBlankShortOrLong = /[*_]{0,3}(?:true\s*or\s*false|fill\s*in\s*the\s*blank|(?:short|long)\s*answer):[*_]{0,3}\s*(.+)\s*/;
+		const trueFalseFillInTheBlankShortOrLong = /[*_]{0,3}(?:true\s*or\s*false|fill\s*in\s*the\s*blank|(?:short|long)\s*answer):[*_]{0,3}\s*(.+?)\s*/;
 		const trueFalseFillInTheBlankShortOrLongAnswer = /\s*(.+)/;
 		const trueFalseFillInTheBlankShortOrLongRegex = new RegExp(
 			trueFalseFillInTheBlankShortOrLong.source +
@@ -184,19 +185,58 @@ export default class QuizReviewer {
 		const matches = fileContents.matchAll(pattern);
 		for (const match of matches) {
 			const options = match.slice(2, 28).filter(option => typeof option !== "undefined");
-			const answer = match.slice(28).filter(letter => typeof letter !== "undefined");
-			if (options.length === 0 || answer.length === 0 || answer.length > options.length) continue;
-			if (answer.length === 1) {
+			const answerChoices = match.slice(28, match.length - 1).filter(letter => typeof letter !== "undefined");
+			const potentialRationale = match[match.length - 1]; // Last capture group for rationale
+			
+			if (options.length === 0 || answerChoices.length === 0 || answerChoices.length > options.length) continue;
+			
+			let rationale: string | undefined;
+			let processedAnswers = answerChoices;
+			
+			if (potentialRationale && potentialRationale.includes(':::')) {
+				rationale = potentialRationale.split(':::').slice(1).join(':::').trim();
+			} else if (answerChoices.length > 0) {
+				const lastChoice = answerChoices[answerChoices.length - 1];
+				if (lastChoice.includes(':::')) {
+					const parts = lastChoice.split(':::');
+					processedAnswers = [...answerChoices];
+					processedAnswers[answerChoices.length - 1] = parts[0].trim();
+					rationale = parts.slice(1).join(':::').trim();
+				}
+			}
+
+			// Existing spaced repetition forward scan for ::: already handled above; now add callout rationale scan
+			if (!rationale) {
+				// @ts-ignore
+				const matchEnd = (match.index || 0) + match[0].length;
+				const remainder = fileContents.slice(matchEnd);
+				const aheadLines = remainder.split(/\n/);
+				for (const line of aheadLines) {
+					if (/^\s*$/.test(line)) break; // stop at blank
+					// new question start indicators (spaced repetition or callout)
+					if (/^>\s*\[!question]/i.test(line) || /^(?:\d+\.\s+)?\*{0,2}(?:true|fill|short|long|multiple|select|matching)/i.test(line)) break;
+					const calloutRationale = line.match(/^>\s*>.*?Rationale:?\s*\*?\*?(.*)$/i);
+					if (calloutRationale) {
+						const text = calloutRationale[1].replace(/^\*?\*?/,'').trim();
+						if (text) rationale = text;
+						break;
+					}
+				}
+			}
+			
+			if (processedAnswers.length === 1) {
 				this.quiz.push({
 					question: match[1],
 					options: options,
-					answer: answer[0].toLowerCase().charCodeAt(0) - "a".charCodeAt(0)
+					answer: processedAnswers[0].toLowerCase().charCodeAt(0) - "a".charCodeAt(0),
+					rationale: rationale
 				} as MultipleChoice)
 			} else {
 				this.quiz.push({
 					question: match[1],
 					options: options,
-					answer: answer.map(letter => letter.toLowerCase().charCodeAt(0) - "a".charCodeAt(0))
+					answer: processedAnswers.map(letter => letter.toLowerCase().charCodeAt(0) - "a".charCodeAt(0)),
+					rationale: rationale
 				} as SelectAllThatApply)
 			}
 		}
@@ -208,11 +248,27 @@ export default class QuizReviewer {
 			const leftOptions = match.slice(2, 15).filter(option => typeof option !== "undefined");
 			const rightOptions = match.slice(15, 28).filter(option => typeof option !== "undefined");
 			const answer: { leftOption: string, rightOption: string }[] = [];
-			match.slice(28).filter(option => typeof option !== "undefined").forEach(pair => {
-				const [left, right] = pair.split(/\s*-+>\s*/);
-				const leftIndex = left.toLowerCase().charCodeAt(0) - "a".charCodeAt(0);
-				const rightIndex = right.toLowerCase().charCodeAt(0) - "n".charCodeAt(0);
-				answer.push({ leftOption: leftOptions[leftIndex], rightOption: rightOptions[rightIndex] });
+			const pairMatches = match.slice(28).filter(option => typeof option !== "undefined");
+			
+			let rationale: string | undefined;
+			
+			pairMatches.forEach((pair, index) => {
+				// Check if this is the last pair and contains rationale
+				if (index === pairMatches.length - 1 && pair.includes(':::')) {
+					const parts = pair.split(':::');
+					const pairPart = parts[0].trim();
+					rationale = parts.slice(1).join(':::').trim(); // Handle multiple ::: in rationale
+					
+					const [left, right] = pairPart.split(/\s*-+>\s*/);
+					const leftIndex = left.toLowerCase().charCodeAt(0) - "a".charCodeAt(0);
+					const rightIndex = right.toLowerCase().charCodeAt(0) - "n".charCodeAt(0);
+					answer.push({ leftOption: leftOptions[leftIndex], rightOption: rightOptions[rightIndex] });
+				} else {
+					const [left, right] = pair.split(/\s*-+>\s*/);
+					const leftIndex = left.toLowerCase().charCodeAt(0) - "a".charCodeAt(0);
+					const rightIndex = right.toLowerCase().charCodeAt(0) - "n".charCodeAt(0);
+					answer.push({ leftOption: leftOptions[leftIndex], rightOption: rightOptions[rightIndex] });
+				}
 			});
 
 			const leftLength = leftOptions.length;
@@ -222,7 +278,8 @@ export default class QuizReviewer {
 
 			this.quiz.push({
 				question: match[1],
-				answer: answer
+				answer: answer,
+				rationale: rationale
 			} as Matching);
 		}
 	}
@@ -230,21 +287,49 @@ export default class QuizReviewer {
 	private matchTrueFalseFillInTheBlankShortOrLongAnswer(fileContents: string, pattern: RegExp): void {
 		const matches = fileContents.matchAll(pattern);
 		for (const match of matches) {
-			if (match[2].toLowerCase() === "true" || match[2].toLowerCase() === "false") {
-				this.quiz.push({
-					question: match[1],
-					answer: match[2].toLowerCase() === "true"
-				} as TrueFalse);
-			} else if (/`_+`/.test(match[1])) {
-				this.quiz.push({
-					question: match[1],
-					answer: match[2].split(/\s*,\s+/)
-				} as FillInTheBlank);
+			// The full match contains the entire question line
+			const fullMatch = match[0];
+			const questionText = match[1];
+			const answerAndRationale = match[2];
+			let answer: string;
+			let rationale: string | undefined;
+
+			// Check if there's a rationale separator
+			if (answerAndRationale.includes(':::')) {
+				const segments = answerAndRationale.split(':::');
+				answer = segments[0].trim();
+				rationale = segments.slice(1).join(':::').trim(); // Handle multiple ::: in rationale
 			} else {
-				this.quiz.push({
-					question: match[1],
-					answer: match[2]
-				} as ShortOrLongAnswer);
+				answer = answerAndRationale.trim();
+			}
+
+			// Clean the question text to ensure it doesn't include any separators
+			const cleanQuestion = questionText.trim();
+
+			// Forward scan for callout rationale if not already found
+			if (!rationale && fullMatch.startsWith('>')) {
+				// @ts-ignore
+				const matchEnd = (match.index || 0) + fullMatch.length;
+				const remainder = fileContents.slice(matchEnd);
+				const aheadLines = remainder.split(/\n/);
+				for (const line of aheadLines) {
+					if (/^\s*$/.test(line)) break;
+					if (/^>\s*\[!question]/i.test(line)) break;
+					const calloutRationale = line.match(/^>\s*>.*?Rationale:?\s*\*?\*?(.*)$/i);
+					if (calloutRationale) {
+						const text = calloutRationale[1].replace(/^\*?\*?/,'').trim();
+						if (text) rationale = text;
+						break;
+					}
+				}
+			}
+
+			if (answer.toLowerCase() === "true" || answer.toLowerCase() === "false") {
+				this.quiz.push({ question: cleanQuestion, answer: answer.toLowerCase() === "true", rationale } as TrueFalse);
+			} else if (/`_+`|_{3,}/.test(cleanQuestion)) {
+				this.quiz.push({ question: cleanQuestion, answer: answer.split(/\s*,\s+/), rationale } as FillInTheBlank);
+			} else {
+				this.quiz.push({ question: cleanQuestion, answer: answer, rationale } as ShortOrLongAnswer);
 			}
 		}
 	}
